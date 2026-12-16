@@ -129,6 +129,7 @@ use App\Http\Controllers\App\Support\SupportRequestConfirmationController;
 use App\Http\Controllers\App\Support\SupportRequestController;
 use App\Http\Controllers\App\Support\SupportSolutionController;
 use App\Http\Controllers\App\Vaults\AbsorbedContactController;
+use App\Http\Controllers\App\Vaults\ConnectionController;
 use App\Http\Controllers\App\Vaults\ContactAvatarController;
 use App\Http\Controllers\App\Vaults\ContactCategoryController;
 use App\Http\Controllers\App\Vaults\ContactController;
@@ -393,6 +394,8 @@ Route::middleware(['auth', 'active', 'verified:auth.verification.notice'])->grou
     Route::get('vaults/{vault}/entities/{entityType}/{entity}/edit', [EntityController::class, 'edit'])->whereUuid('entity')->name('entities.edit');
     Route::put('vaults/{vault}/entities/{entityType}/{entity}', [EntityController::class, 'update'])->whereUuid('entity')->name('entities.update');
     Route::get('vaults/{vault}/entities/{entityType}/{entity}/{page?}', [EntityController::class, 'show'])->whereUuid('entity')->name('entities.show');
+
+    Route::get('vaults/{vault}/connections', [ConnectionController::class, 'index'])->name('connections.index');
 
     Route::middleware(['flag:groups'])->group(function () {
         Route::get('vaults/{vault}/groups', [GroupController::class, 'index'])->name('groups.index');

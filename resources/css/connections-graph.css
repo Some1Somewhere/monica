@@ -1,0 +1,112 @@
+:root {
+    --closeness-0: #0e3d7e;
+    --closeness-1: #1757ac;
+    --closeness-2: #257de0;
+    --closeness-3: #519ced;
+    --closeness-4: #84b9f3;
+}
+
+.dark {
+    --closeness-0: #b9d8fb;
+    --closeness-1: #74b1f5;
+    --closeness-2: #338ced;
+    --closeness-3: #2a6cb5;
+    --closeness-4: #1f4f86;
+}
+
+.connections-graph {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: calc(100dvh - 15rem);
+    min-height: 20rem;
+    user-select: none;
+
+    .ring {
+        fill: none;
+        stroke: var(--hairline);
+    }
+
+    .me {
+        fill: var(--ink);
+    }
+
+    .me-name {
+        fill: var(--card);
+        font-weight: 600;
+        text-anchor: middle;
+        dominant-baseline: central;
+    }
+
+    .edge {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.3;
+        transition: d 0.35s, opacity 0.35s;
+    }
+
+    .edge.is-relationship {
+        stroke-dasharray: 5 4;
+    }
+
+    .edge.is-on-the-path {
+        stroke: var(--ink);
+        stroke-width: 2.6;
+    }
+
+    .person {
+        cursor: pointer;
+        outline: none;
+        transition: transform 0.35s, opacity 0.35s;
+    }
+
+    .person .dot {
+        stroke: var(--card);
+        stroke-width: 2;
+        transition: r 0.35s, fill 0.35s;
+    }
+
+    .person .estimate {
+        fill: none;
+        stroke: var(--muted);
+        stroke-dasharray: 2 3;
+    }
+
+    .person text {
+        fill: var(--ink);
+        paint-order: stroke;
+        stroke: var(--card);
+        stroke-width: 3.5px;
+        stroke-linejoin: round;
+        text-anchor: middle;
+    }
+
+    .person.has-no-room text {
+        opacity: 0;
+    }
+
+    .person:is(:hover, :focus-visible, .is-chosen) text {
+        font-weight: 600;
+        opacity: 1;
+    }
+
+    .person:is(:focus-visible, .is-chosen) .dot {
+        stroke: var(--ink);
+        stroke-width: 3;
+    }
+
+    .is-faded {
+        opacity: 0.13;
+    }
+
+    .is-absent {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .connections-graph :is(.edge, .person, .dot) {
+        transition: none;
+    }
+}
