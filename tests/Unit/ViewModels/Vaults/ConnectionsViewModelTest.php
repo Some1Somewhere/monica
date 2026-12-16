@@ -9,6 +9,7 @@ use App\Actions\CreateContact;
 use App\Actions\SetFieldValues;
 use App\Enums\FieldTypeEnum;
 use App\Enums\RelationshipStatusEnum;
+use App\Helpers\ClosenessScores;
 use App\Models\Contact;
 use App\Models\Field;
 use App\Models\FieldValue;
@@ -168,11 +169,11 @@ class ConnectionsViewModelTest extends TestCase
         $row = FieldValueRow::factory()->create(['account_id' => $this->user->account_id, 'valuable_type' => $contact->getMorphClass(), 'valuable_id' => $contact->id]);
         $shared = ['account_id' => $this->user->account_id, 'vault_id' => $this->vault->id, 'valuable_type' => $contact->getMorphClass(), 'valuable_id' => $contact->id, 'field_value_row_id' => $row->id];
 
-        FieldValue::factory()->create([...$shared, 'field_id' => $field(ConnectionsViewModel::CLOSENESS_FROM, FieldTypeEnum::Date)->id, 'value_date' => $day]);
-        FieldValue::factory()->create([...$shared, 'field_id' => $field(ConnectionsViewModel::CLOSENESS_IS_ESTIMATE, FieldTypeEnum::Boolean)->id, 'value_boolean' => $isEstimate]);
+        FieldValue::factory()->create([...$shared, 'field_id' => $field(ClosenessScores::FROM, FieldTypeEnum::Date)->id, 'value_date' => $day]);
+        FieldValue::factory()->create([...$shared, 'field_id' => $field(ClosenessScores::IS_ESTIMATE, FieldTypeEnum::Boolean)->id, 'value_boolean' => $isEstimate]);
 
         if ($score !== null) {
-            FieldValue::factory()->create([...$shared, 'field_id' => $field(ConnectionsViewModel::CLOSENESS_SCORE, FieldTypeEnum::Number)->id, 'value_number' => $score]);
+            FieldValue::factory()->create([...$shared, 'field_id' => $field(ClosenessScores::SCORE, FieldTypeEnum::Number)->id, 'value_number' => $score]);
         }
     }
 }

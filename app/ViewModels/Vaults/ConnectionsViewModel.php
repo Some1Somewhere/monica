@@ -6,6 +6,7 @@ namespace App\ViewModels\Vaults;
 
 use App\Enums\DefaultFieldEnum;
 use App\Enums\RelationshipStatusEnum;
+use App\Helpers\ClosenessScores;
 use App\Helpers\FlagState;
 use App\Models\Contact;
 use App\Models\FieldValue;
@@ -18,13 +19,6 @@ use Illuminate\Support\Collection;
 
 class ConnectionsViewModel
 {
-    /** The keys of the fields of a repeater that say how close somebody is from one day on. */
-    public const string CLOSENESS_FROM = 'closeness_from';
-
-    public const string CLOSENESS_SCORE = 'closeness_score';
-
-    public const string CLOSENESS_IS_ESTIMATE = 'closeness_is_estimate';
-
     private const string YEAR_AT_THE_START = '/^((?:19|20)\d{2})(?:,|$)/';
 
     private const int MIDDLE_MONTH = 7;
@@ -64,7 +58,7 @@ class ConnectionsViewModel
             ->orderBy('id')
             ->get();
 
-        $scores = $this->scores();
+        $scores = ClosenessScores::inVault($this->vault);
         $answers = $this->howWeMet();
         $groups = $this->groups();
 
@@ -155,35 +149,6 @@ class ConnectionsViewModel
             ...$person,
             'through' => isset($people[$person['through']]) ? $person['through'] : null,
         ], $people);
-    }
-
-    /** @return array<int, list<array{month: string, score: int, estimate: bool}>> */
-    private function scores(): array
-    {
-        $rows = $this->answers([self::CLOSENESS_FROM, self::CLOSENESS_SCORE, self::CLOSENESS_IS_ESTIMATE])->groupBy('field_value_row_id');
-        $scores = [];
-
-        foreach ($rows as $values) {
-            $row = $values->keyBy(fn (FieldValue $value): string => $value->field->key);
-            $from = $row->get(self::CLOSENESS_FROM)?->value_date;
-            $score = $row->get(self::CLOSENESS_SCORE)?->value_number;
-
-            if ($from === null || $score === null) {
-                continue;
-            }
-
-            $scores[$values->first()->valuable_id][$from->format('Y-m-d')] = [
-                'month' => $from->format('Y-m'),
-                'score' => max(0, min(100, (int) round((float) $score))),
-                'estimate' => $row->get(self::CLOSENESS_IS_ESTIMATE)?->value_boolean === true,
-            ];
-        }
-
-        return array_map(function (array $ofOnePerson): array {
-            ksort($ofOnePerson);
-
-            return array_values($ofOnePerson);
-        }, $scores);
     }
 
     /** @return Collection<int, array<string, FieldValue>> */

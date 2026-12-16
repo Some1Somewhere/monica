@@ -19,6 +19,7 @@
       'title' => __('This vault'),
       'entries' => [
         ['key' => 'dashboard', 'label' => __('Dashboard'), 'icon' => 'heart', 'url' => route('vaults.show', $vault), 'badge' => null, 'colour' => null],
+        ['key' => 'reach-out', 'label' => __('Reach out'), 'icon' => 'phone', 'url' => route('reachOut.index', $vault), 'badge' => null, 'colour' => null],
         ['key' => 'reminders', 'label' => __('Reminders'), 'icon' => 'reminder', 'url' => route('reminders.index', $vault), 'badge' => $reminderCount > 0 ? (string) $reminderCount : null, 'colour' => null],
         ['key' => 'vault-settings', 'label' => __('Vault settings'), 'icon' => 'vault', 'url' => route('vaults.settings.index', $vault), 'badge' => null, 'colour' => null],
       ],

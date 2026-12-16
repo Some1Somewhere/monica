@@ -196,6 +196,7 @@ use App\Http\Controllers\App\Vaults\PossessionTransactionController;
 use App\Http\Controllers\App\Vaults\PossessionTransactionDocumentController;
 use App\Http\Controllers\App\Vaults\PossessionTypeFieldController;
 use App\Http\Controllers\App\Vaults\PossessionValuationController;
+use App\Http\Controllers\App\Vaults\ReachOutController;
 use App\Http\Controllers\App\Vaults\RecordStatisticsController;
 use App\Http\Controllers\App\Vaults\ReminderController;
 use App\Http\Controllers\App\Vaults\ReminderOccurrenceAnswerController;
@@ -396,6 +397,8 @@ Route::middleware(['auth', 'active', 'verified:auth.verification.notice'])->grou
     Route::get('vaults/{vault}/entities/{entityType}/{entity}/{page?}', [EntityController::class, 'show'])->whereUuid('entity')->name('entities.show');
 
     Route::get('vaults/{vault}/connections', [ConnectionController::class, 'index'])->name('connections.index');
+    Route::get('vaults/{vault}/reach-out', [ReachOutController::class, 'index'])->name('reachOut.index');
+    Route::post('vaults/{vault}/reach-out/{contact}', [ReachOutController::class, 'create'])->name('reachOut.create');
 
     Route::middleware(['flag:groups'])->group(function () {
         Route::get('vaults/{vault}/groups', [GroupController::class, 'index'])->name('groups.index');
