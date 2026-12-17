@@ -24,13 +24,23 @@
           <label class="flex items-center gap-2">
             {{ __('Group') }}
             <select x-model="group" class="max-w-52 rounded-md border border-hairline-strong bg-card px-2 py-1.5 text-ink focus-ring-field">
-              <option value="">{{ __('Everybody') }}</option>
+              <option value="">{{ __('Any group') }}</option>
               @foreach ($graph['groups'] as $group)
                 <option value="{{ $group }}">{{ $group }}</option>
               @endforeach
             </select>
           </label>
         @endif
+
+        <label class="flex items-center gap-2">
+          {{ __('Show') }}
+          <select x-model.number="least" class="rounded-md border border-hairline-strong bg-card px-2 py-1.5 text-ink focus-ring-field">
+            <option value="85">{{ __('The closest') }}</option>
+            <option value="65">{{ __('Close and closer') }}</option>
+            <option value="45">{{ __('Friends and closer') }}</option>
+            <option value="0">{{ __('Everybody') }}</option>
+          </select>
+        </label>
 
         <label class="flex min-h-8 items-center gap-2"><input type="checkbox" x-model="showsRelationships" class="focus-ring" /> {{ __('Relationships') }}</label>
         <label class="flex min-h-8 items-center gap-2"><input type="checkbox" x-model="showsMyLines" class="focus-ring" /> {{ __('Lines to me') }}</label>

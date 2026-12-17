@@ -7,6 +7,8 @@ const SIZE = 920;
 const CENTRE_GAP = 88;
 const STEP = 3.6;
 const NO_SCORE = 50;
+const CLOSE = 65;
+const CROWD = 60;
 const TOP_GAP = 0.17;
 const SETTLING_ROUNDS = 220;
 const PLAY_INTERVAL = 420;
@@ -33,6 +35,7 @@ export default (graph) => {
     return {
         byId: Object.fromEntries(graph.people.map((person) => [person.id, person])),
         group: '',
+        least: graph.people.length > CROWD ? CLOSE : 0,
         showsRelationships: false,
         showsMyLines: false,
         chosenId: null,
@@ -48,6 +51,7 @@ export default (graph) => {
             this.build();
             this.$watch('month', () => this.draw());
             this.$watch('group', () => this.draw());
+            this.$watch('least', () => this.draw());
             this.$watch('chosenId', () => this.draw());
             this.$watch('showsRelationships', () => this.draw());
             this.$watch('showsMyLines', () => this.draw());
@@ -73,9 +77,16 @@ export default (graph) => {
             return this.byId[this.chosenId] ?? null;
         },
 
+        /** The people met by the chosen month who are close enough, and whoever led to one of them. */
         get present() {
-            return graph.people
-                .filter((person) => this.monthNumber(person.month) <= this.month)
+            const met = graph.people.filter((person) => this.monthNumber(person.month) <= this.month);
+            const wanted = new Set(
+                met
+                    .filter((person) => person.id === this.chosenId || (this.scoreOf(person)?.score ?? NO_SCORE) >= this.least)
+                    .flatMap((person) => this.pathTo(person)),
+            );
+            return met
+                .filter((person) => wanted.has(person))
                 .sort((a, b) => (this.scoreOf(b)?.score ?? -1) - (this.scoreOf(a)?.score ?? -1) || a.name.localeCompare(b.name));
         },
 
