@@ -4,7 +4,7 @@ title: Find people in a vault
 description: Search the people in a vault by name or nickname, filter the list, sort it, choose which columns it shows and act on several people at once.
 slug: find-people
 section: people
-last_updated: 2026-11-25
+last_updated: 2026-12-21
 ---
 
 # Find people in a vault
@@ -72,7 +72,7 @@ Tick the box at the start of a row to select that person. The box in the heading
 The filters and the search make room for a bar saying how many people are selected and what you can do with them:
 
 - **Change category** files everybody selected under the category you choose, in place of the ones they had. **Remove category** takes their category off. A message says how many people changed, and **Undo** puts their categories back as they were. A person whose template has no category field is left as they were, and the message says so.
-- **Delete** asks first, naming the people it will delete. Everything written on their records is deleted with them, and there is no undo. The contact that represents you is never deleted, and the others still are.
+- **Delete** asks first, naming the people it will delete. They leave the lists with everything written on their records, and @doc(contacts.restore) explains how to bring one back. The contact that represents you is never deleted, and the others still are.
 
 To clear the selection, choose the cross at the end of the bar, or press Escape. Changing the filter, the search, the sort or the page clears it too. You can act on up to 500 people at once.
 

@@ -46,6 +46,9 @@
         <x-actions-menu.item :href="route('vaults.duplicates.index', $vault)" data-turbo="true">
           {{ __('Manage duplicates') }}
         </x-actions-menu.item>
+        <x-actions-menu.item :href="route('contacts.deleted.index', $vault)" data-turbo="true">
+          {{ __('Deleted people') }}
+        </x-actions-menu.item>
       </x-actions-menu>
     </div>
   </header>

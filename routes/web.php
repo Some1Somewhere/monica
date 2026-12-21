@@ -151,11 +151,13 @@ use App\Http\Controllers\App\Vaults\ContactPartialController;
 use App\Http\Controllers\App\Vaults\ContactRelationshipController;
 use App\Http\Controllers\App\Vaults\ContactReminderController;
 use App\Http\Controllers\App\Vaults\ContactReminderFormController;
+use App\Http\Controllers\App\Vaults\ContactRestorationController;
 use App\Http\Controllers\App\Vaults\ContactSectionController;
 use App\Http\Controllers\App\Vaults\ContactShareLinkController;
 use App\Http\Controllers\App\Vaults\ContactStructureVersionController;
 use App\Http\Controllers\App\Vaults\ContactTemplateController;
 use App\Http\Controllers\App\Vaults\ContactVCardController;
+use App\Http\Controllers\App\Vaults\DeletedContactController;
 use App\Http\Controllers\App\Vaults\EntityController;
 use App\Http\Controllers\App\Vaults\FieldChoiceController;
 use App\Http\Controllers\App\Vaults\FileController;
@@ -439,6 +441,8 @@ Route::middleware(['auth', 'active', 'verified:auth.verification.notice'])->grou
     Route::match(['GET', 'QUERY'], 'vaults/{vault}/contacts/deletion', [ContactDeletionController::class, 'show'])->name('contacts.deletion.show');
     Route::delete('vaults/{vault}/contacts', [ContactDeletionController::class, 'destroy'])->name('contacts.deletion.destroy');
     Route::put('vaults/{vault}/contacts/categories', [ContactCategoryController::class, 'update'])->name('contacts.categories.update');
+    Route::get('vaults/{vault}/contacts/deleted', [DeletedContactController::class, 'index'])->name('contacts.deleted.index');
+    Route::put('vaults/{vault}/contacts/{contactUuid}/restoration', [ContactRestorationController::class, 'update'])->whereUuid('contactUuid')->name('contacts.restoration.update');
 
     Route::get('vaults/{vault}/contacts/{filter?}', [ContactController::class, 'index'])
         ->whereIn('filter', ContactGroupingEnum::values())

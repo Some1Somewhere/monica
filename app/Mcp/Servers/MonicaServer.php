@@ -146,6 +146,7 @@ use App\Mcp\Tools\ListContactReminders;
 use App\Mcp\Tools\ListContacts;
 use App\Mcp\Tools\ListContactSummaries;
 use App\Mcp\Tools\ListCountries;
+use App\Mcp\Tools\ListDeletedContacts;
 use App\Mcp\Tools\ListEmailsSent;
 use App\Mcp\Tools\ListEntities;
 use App\Mcp\Tools\ListEntityTypes;
@@ -195,6 +196,7 @@ use App\Mcp\Tools\RemoveGroupFile;
 use App\Mcp\Tools\RemoveGroupMember;
 use App\Mcp\Tools\RemoveTemplateSection;
 use App\Mcp\Tools\ReplaceLifeEventTypeFields;
+use App\Mcp\Tools\RestoreContact;
 use App\Mcp\Tools\RestoreGroup;
 use App\Mcp\Tools\RestoreLifeEvent;
 use App\Mcp\Tools\SearchKnowledge;
@@ -344,6 +346,9 @@ first of them is the person it is recorded for and has to stay first. Before wri
 type's fields with get-life-event-type-fields: values are keyed by field id, never by key, since a key
 is only unique inside its group. A file field cannot be written. A deleted life event comes back with
 restore-life-event.
+
+A deleted contact can come back. list-deleted-contacts lists the people deleted from a vault, and
+restore-contact brings one back with the reminders the deletion stopped.
 
 The account log and the emails the account was sent are read with list-logs and list-emails-sent, a
 page at a time, newest first, with the total. Read one email with get-email-sent to see what it said.
@@ -536,6 +541,8 @@ class MonicaServer extends Server
         GetTemplateChange::class,
         SetContactFavourite::class,
         DeleteContact::class,
+        ListDeletedContacts::class,
+        RestoreContact::class,
         DeleteContacts::class,
         GetContactListColumns::class,
         SetContactListColumns::class,

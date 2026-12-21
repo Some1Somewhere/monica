@@ -54,5 +54,18 @@ return [
                 ['field' => 'names', 'change' => 'Added', 'endpoints' => ['GET /vaults/{vault}/contact-matches']],
             ],
         ],
+        [
+            'id' => 'restore-deleted-contacts',
+            'kind' => 'Added',
+            'group' => 'Contacts',
+            'title' => 'List and restore deleted contacts',
+            'summary' => 'Two endpoints list the contacts deleted from a vault and bring one back, with the reminders its deletion stopped.',
+            'why' => 'Deleting a contact was soft, but nothing could bring one back, so a contact deleted by mistake stayed out of reach.',
+            'breaking' => false,
+            'changes' => [
+                ['field' => 'deleted contacts', 'change' => 'Added', 'endpoints' => ['GET /vaults/{vault}/contacts/deleted']],
+                ['field' => 'restoration', 'change' => 'Added', 'endpoints' => ['PUT /vaults/{vault}/contacts/{contact}/restoration']],
+            ],
+        ],
     ],
 ];

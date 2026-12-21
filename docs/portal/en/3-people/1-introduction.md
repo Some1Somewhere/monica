@@ -4,7 +4,7 @@ title: People
 description: Find the pages on adding people, editing what you know about them, searching a vault, adding photos and recording pets.
 slug: people
 section: people
-last_updated: 2026-09-29
+last_updated: 2026-12-21
 ---
 
 # People
@@ -16,5 +16,6 @@ Every person you record in Monica is a contact, with a page of their own. These 
 3. @doc(contacts.list). Search, filter and sort the people in a vault, and choose the columns the list shows.
 4. @doc(contacts.photo). Give a contact a photo instead of their initials.
 5. @doc(profiles.add). Record a pet, and the people who look after it.
+6. @doc(contacts.restore). See who was deleted from a vault, and bring somebody back.
 
 If you have never added anybody, @doc(start.first-contact) walks you through your first person from start to finish.
