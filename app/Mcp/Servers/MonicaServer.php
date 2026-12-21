@@ -316,10 +316,9 @@ categories that came with the account, or that are in use, cannot be deleted, on
 set-relationship-type-activation or set-relationship-category-activation.
 
 A relationship links a contact to somebody else of the same vault: a partner, a parent, a child, a
-colleague. Find the type with list-relationship-types and the contact with list-contacts or
-search-records, and call list-contact-relationships first: the same two people cannot hold two
-current links of one type held the same way round, and a symmetric type has only one way round.
-A link that ended does not count.
+colleague. Find the type with list-relationship-types and the contact with find-contacts, and call
+list-contact-relationships first: the same two people cannot hold two current links of one type held
+the same way round, and a symmetric type has only one way round. A link that ended does not count.
 The other person can be an existing contact, or somebody named only in the call with first_name,
 or somebody whose name is unknown. Somebody named in the call gets no record of their own unless
 creates_record is true: they exist only through the relationship, which is how to add a wife, a
@@ -365,6 +364,23 @@ There is no pause: delete-contact-reminder is the only way to stop a reminder, a
 list-vault-reminders lists every reminder of a vault whatever its date; list-vault-reminder-occurrences
 lists only the dates falling in a window, 7 days ahead unless asked for more, so an empty answer from it
 never means the vault has no reminders.
+
+Before you write about a person, make sure you have the right record. A name alone does not prove it:
+many people share a first name, and many records have no last name. Look for the person first, with
+find-contacts, which takes every name at once, and compare what each candidate carries (their groups,
+their last life event and the columns the vault shows) with what you were told, reading the rest of a
+record with get-contact when that is not enough. When two records could be the person, ask the person
+you work for rather than choose. Create a contact only when the search found nobody, and never create
+a second record for somebody who has one.
+
+Something that happened on a date, such as a dinner, a call or an evening out, is one life event. The
+person you work for is usually there, so record it on their timeline, found with get-me-contact, with
+everybody who was there as participants and what happened as its narrative. A contact's sections keep
+what stays true of a person, such as where they work or how they were met. They are not a diary, so do
+not copy the account of an evening into each person who was there.
+
+Send the changes to one contact one after the other, never at the same time: two saves of one section
+sent together can overwrite each other.
 
 When a tool here fails, is missing or misleads you, tell the administrators of this instance with
 submit-feedback, once per task, paraphrasing what the person asked and leaving names, dates and other
