@@ -11,6 +11,8 @@ use App\Enums\UserActionEnum;
 use App\Enums\VersionStatusEnum;
 use App\Exceptions\VaultAlreadyHasAMeContact;
 use App\Exceptions\VaultHasNoContactDefault;
+use App\Helpers\LocaleCollation;
+use App\Helpers\NameLikeness;
 use App\Helpers\TextSanitizer;
 use App\Jobs\DetectDuplicateContacts;
 use App\Jobs\LogUserAction;
@@ -23,14 +25,23 @@ use App\Models\VaultDefaultTemplate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
  * Write somebody down. The name parts become the first way the name is written, and the one it is
- * shown under; a caller holding several ways passes them as a list instead.
+ * shown under; a caller holding several ways passes them as a list instead. A caller that does not
+ * allow a similar name is refused when somebody of the vault already looks like the same person.
  */
 class CreateContact
 {
+    /** Stricter than the duplicate detection, which only compares people already sharing a family name. */
+    private const int SIMILAR_NAME_SCORE = 85;
+
+    private const int SHORTEST_NAME_COMPARED = 3;
+
+    private const int MOST_SIMILAR_NAMES_LISTED = 5;
+
     private Contact $contact;
 
     private StructureVersion $version;
@@ -52,6 +63,7 @@ class CreateContact
         private readonly bool $isFavourite = false,
         private readonly ?array $nameRepresentations = null,
         private readonly ?int $display = null,
+        private readonly bool $allowsSimilarName = true,
     ) {}
 
     public function execute(): Contact
@@ -59,6 +71,7 @@ class CreateContact
         $this->sanitize();
         $this->readTheVaultDefault();
         $this->validate();
+        $this->refuseASimilarName();
         $this->create();
         $this->log();
         $this->lookForDuplicates();
@@ -127,6 +140,58 @@ class CreateContact
         if ($alreadyThere) {
             throw new VaultAlreadyHasAMeContact('This vault already holds the contact representing you.');
         }
+    }
+
+    private function refuseASimilarName(): void
+    {
+        if ($this->allowsSimilarName) {
+            return;
+        }
+
+        if ($this->isMe) {
+            return;
+        }
+
+        $locale = $this->user->account->locale();
+        $givenNames = NameLikeness::givenNames($this->firstName, $this->middleName, $this->nickname, $this->maidenName, $locale);
+        $familyName = $this->lastName === null ? null : LocaleCollation::matchKey($this->lastName, $locale);
+
+        $similar = Contact::query()
+            ->where('vault_id', $this->vault->id)
+            ->where('is_me', false)
+            ->when($familyName !== null, fn ($query) => $query->where(function ($query) use ($familyName): void {
+                $query->whereNull('last_name')->orWhere('match_key', $familyName);
+            }))
+            ->oldest('id')
+            ->get()
+            ->filter(fn (Contact $contact): bool => $this->isSimilar(
+                $givenNames,
+                NameLikeness::givenNames($contact->first_name, $contact->middle_name, $contact->nickname, $contact->maiden_name, $locale),
+            ))
+            ->take(self::MOST_SIMILAR_NAMES_LISTED);
+
+        if ($similar->isEmpty()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'first_name' => __('This vault already holds a contact with a similar name: :contacts. Use that contact, or send `allows_similar_name` as true to create a new one.', [
+                'contacts' => $similar->map(fn (Contact $contact): string => "{$contact->name} (id {$contact->uuid})")->implode(', '),
+            ]),
+        ]);
+    }
+
+    private function isSimilar(string $one, string $two): bool
+    {
+        if ($one === $two) {
+            return true;
+        }
+
+        if (mb_strlen($one) < self::SHORTEST_NAME_COMPARED || mb_strlen($two) < self::SHORTEST_NAME_COMPARED) {
+            return false;
+        }
+
+        return NameLikeness::score($one, $two) >= self::SIMILAR_NAME_SCORE;
     }
 
     private function refuseAboveTheCeiling(): void

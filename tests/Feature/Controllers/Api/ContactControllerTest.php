@@ -385,6 +385,56 @@ class ContactControllerTest extends TestCase
     }
 
     #[Test]
+    public function it_refuses_a_name_close_to_somebody_already_in_the_vault(): void
+    {
+        $user = User::factory()->create();
+        $vault = $this->vaultReadyForContacts($user);
+        $meredith = Contact::factory()->create(['vault_id' => $vault->id, 'account_id' => $user->account_id, 'first_name' => 'Meredith', 'last_name' => 'Palmer']);
+
+        Sanctum::actingAs($user);
+
+        $response = $this->json('POST', "/api/v1/vaults/{$vault->uuid}/contacts", ['first_name' => 'Meridith']);
+
+        $response->assertUnprocessable();
+        $response->assertJsonValidationErrors(['first_name' => "Meredith Palmer (id {$meredith->uuid})"]);
+    }
+
+    #[Test]
+    public function it_writes_down_a_name_close_to_somebody_already_in_the_vault_when_asked_to(): void
+    {
+        $user = User::factory()->create();
+        $vault = $this->vaultReadyForContacts($user);
+        Contact::factory()->create(['vault_id' => $vault->id, 'account_id' => $user->account_id, 'first_name' => 'Meredith', 'last_name' => 'Palmer']);
+
+        Sanctum::actingAs($user);
+
+        $response = $this->json('POST', "/api/v1/vaults/{$vault->uuid}/contacts", [
+            'first_name' => 'Meridith',
+            'allows_similar_name' => true,
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('data.attributes.name', 'Meridith');
+    }
+
+    #[Test]
+    public function it_validates_whether_a_similar_name_is_allowed(): void
+    {
+        $user = User::factory()->create();
+        $vault = $this->vaultReadyForContacts($user);
+
+        Sanctum::actingAs($user);
+
+        $response = $this->json('POST', "/api/v1/vaults/{$vault->uuid}/contacts", [
+            'first_name' => 'Creed',
+            'allows_similar_name' => 'maybe',
+        ]);
+
+        $response->assertUnprocessable();
+        $response->assertJsonValidationErrors('allows_similar_name');
+    }
+
+    #[Test]
     public function it_keeps_every_part_of_a_name_it_is_given_and_writes_it_in_the_order_asked_for(): void
     {
         $user = User::factory()->create();

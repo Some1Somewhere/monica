@@ -124,6 +124,7 @@ class ContactController extends Controller
             'name_order' => ['nullable', Rule::enum(NameOrderEnum::class)],
             'is_partial' => ['nullable', 'boolean'],
             'is_favourite' => ['nullable', 'boolean'],
+            'allows_similar_name' => ['nullable', 'boolean'],
             'structure_version_id' => [
                 'nullable',
                 'integer',
@@ -148,6 +149,7 @@ class ContactController extends Controller
                 nameOrder: isset($validated['name_order']) ? NameOrderEnum::from($validated['name_order']) : null,
                 isPartial: $request->boolean('is_partial'),
                 isFavourite: $request->boolean('is_favourite'),
+                allowsSimilarName: $request->boolean('allows_similar_name'),
             )->execute();
         } catch (AuthorizationException $e) {
             throw ValidationException::withMessages(['first_name' => $e->getMessage()]);

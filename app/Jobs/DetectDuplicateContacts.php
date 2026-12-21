@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Helpers\LocaleCollation;
+use App\Helpers\NameLikeness;
 use App\Models\Contact;
 use App\Models\ContactDuplicateCandidate;
 use App\Models\ContactNameRepresentation;
@@ -33,9 +34,6 @@ class DetectDuplicateContacts implements ShouldBeUnique, ShouldQueue
 
     /** A rollback may remove the contact or the vault before the search reaches a worker. */
     public bool $deleteWhenMissingModels = true;
-
-    /** How alike two folded given names have to be, as a percentage. The block already matches the family name. */
-    private const int NAME_THRESHOLD = 60;
 
     private const int NAME_SCORE_FLOOR = 40;
 
@@ -226,9 +224,9 @@ class DetectDuplicateContacts implements ShouldBeUnique, ShouldQueue
                     continue;
                 }
 
-                $likeness = $this->likeness($one['given'], $two['given']);
+                $likeness = NameLikeness::score($one['given'], $two['given']);
 
-                if ($likeness < self::NAME_THRESHOLD) {
+                if ($likeness < NameLikeness::THRESHOLD) {
                     continue;
                 }
 
@@ -239,13 +237,13 @@ class DetectDuplicateContacts implements ShouldBeUnique, ShouldQueue
 
     private function givenNames(Contact $contact): string
     {
-        $parts = collect([$contact->first_name, $contact->middle_name])->filter()->implode(' ');
-
-        if ($parts === '') {
-            $parts = (string) ($contact->nickname ?? $contact->maiden_name ?? '');
-        }
-
-        return $parts === '' ? '' : LocaleCollation::foldForSearch($parts, $this->locale());
+        return NameLikeness::givenNames(
+            firstName: $contact->first_name,
+            middleName: $contact->middle_name,
+            nickname: $contact->nickname,
+            maidenName: $contact->maiden_name,
+            locale: $this->locale(),
+        );
     }
 
     private function givenNamesOf(ContactNameRepresentation $representation): string
@@ -363,26 +361,6 @@ class DetectDuplicateContacts implements ShouldBeUnique, ShouldQueue
         if (! in_array($reason, $found[$key]['reasons'], true)) {
             $found[$key]['reasons'][] = $reason;
         }
-    }
-
-    /** `similar_text` rather than a Levenshtein distance, which is capped at 255 bytes. */
-    private function likeness(string $one, string $two): int
-    {
-        if ($one === $two) {
-            return 100;
-        }
-
-        if ($one === '' || $two === '') {
-            return 0;
-        }
-
-        if (str_starts_with($one, $two) || str_starts_with($two, $one)) {
-            return 100;
-        }
-
-        similar_text($one, $two, $percent);
-
-        return (int) round($percent);
     }
 
     /** @param array<string, array<string, mixed>> $found */
