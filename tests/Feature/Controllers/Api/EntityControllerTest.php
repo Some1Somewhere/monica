@@ -11,6 +11,7 @@ use App\Models\Contact;
 use App\Models\Entity;
 use App\Models\EntityType;
 use App\Models\Field;
+use App\Models\FieldValue;
 use App\Models\StructureVersion;
 use App\Models\User;
 use App\Models\Vault;
@@ -82,6 +83,43 @@ class EntityControllerTest extends TestCase
         $this->json('GET', "/api/v1/vaults/{$vault->uuid}/entity-types/{$type->uuid}/entities")
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function it_lists_only_the_entities_pointing_at_another_entity(): void
+    {
+        [$user, $vault, $type] = $this->farm();
+        $schruteFarms = Entity::factory()->create(['vault_id' => $vault->id, 'name' => 'Schrute Farms']);
+        $dwight = Entity::factory()->create(['vault_id' => $vault->id, 'entity_type_id' => $type->id, 'name' => 'Dwight']);
+        Entity::factory()->create(['vault_id' => $vault->id, 'entity_type_id' => $type->id, 'name' => 'Jim']);
+        FieldValue::factory()->create([
+            'account_id' => $dwight->account_id,
+            'vault_id' => $vault->id,
+            'valuable_type' => Entity::class,
+            'valuable_id' => $dwight->id,
+            'value_string' => null,
+            'related_entity_id' => $schruteFarms->id,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->json('GET', "/api/v1/vaults/{$vault->uuid}/entity-types/{$type->uuid}/entities?points_at={$schruteFarms->uuid}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.attributes.name', 'Dwight');
+    }
+
+    #[Test]
+    public function it_answers_not_found_when_the_entity_pointed_at_is_in_another_vault(): void
+    {
+        [$user, $vault, $type] = $this->farm();
+        $stamford = Vault::factory()->create(['account_id' => $user->account_id]);
+        $branch = Entity::factory()->create(['vault_id' => $stamford->id, 'name' => 'Stamford branch']);
+
+        Sanctum::actingAs($user);
+
+        $this->json('GET', "/api/v1/vaults/{$vault->uuid}/entity-types/{$type->uuid}/entities?points_at={$branch->uuid}")
+            ->assertNotFound();
     }
 
     #[Test]

@@ -430,7 +430,16 @@ return [
             ],
             'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
             'pathParams' => $entityPathParams,
-            'queryParams' => $pageParams,
+            'queryParams' => [
+                [
+                    'name' => 'points_at',
+                    'type' => 'uuid',
+                    'required' => false,
+                    'description' => 'Only the records naming this record in one of their relation fields, such as the staff of one venue. The record must be in the same vault, or the request answers 404.',
+                    'example' => '9b1e6c42-7a35-4f08-b2d9-5c8e41a7f031',
+                ],
+                ...$pageParams,
+            ],
             'returns' => 'A page of entity objects, and how many there are in all. A vault or a type belonging to somebody else answers 404.',
             'response' => [
                 'data' => [$entity],

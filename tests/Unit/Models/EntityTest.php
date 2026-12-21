@@ -48,6 +48,21 @@ class EntityTest extends TestCase
     }
 
     #[Test]
+    public function it_finds_the_records_of_the_vault_pointing_at_another_record(): void
+    {
+        $vault = Vault::factory()->create();
+        $schruteFarms = Entity::factory()->create(['account_id' => $vault->account_id, 'vault_id' => $vault->id, 'name' => 'Schrute Farms']);
+        $dwight = Entity::factory()->create(['account_id' => $vault->account_id, 'vault_id' => $vault->id, 'name' => 'Dwight']);
+        $mose = Entity::factory()->create(['account_id' => $vault->account_id, 'vault_id' => $vault->id, 'name' => 'Mose']);
+        $elsewhere = Entity::factory()->create(['account_id' => $vault->account_id, 'name' => 'Cousin Mose']);
+        $this->pointingAt($dwight, $schruteFarms);
+        $this->pointingAt($mose, $schruteFarms, isDetached: true);
+        $this->pointingAt($elsewhere, $schruteFarms);
+
+        $this->assertSame(['Dwight'], Entity::query()->pointingAt($schruteFarms)->pluck('name')->all());
+    }
+
+    #[Test]
     public function it_refuses_a_record_with_no_name_at_all(): void
     {
         $this->expectException(EntityNeedsAName::class);
@@ -150,6 +165,19 @@ class EntityTest extends TestCase
             'valuable_id' => $entity->id,
             'value_string' => null,
             'related_contact_id' => $contact->id,
+            'is_detached' => $isDetached,
+        ]);
+    }
+
+    private function pointingAt(Entity $entity, Entity $target, bool $isDetached = false): void
+    {
+        FieldValue::factory()->create([
+            'account_id' => $entity->account_id,
+            'vault_id' => $entity->vault_id,
+            'valuable_type' => Entity::class,
+            'valuable_id' => $entity->id,
+            'value_string' => null,
+            'related_entity_id' => $target->id,
             'is_detached' => $isDetached,
         ]);
     }

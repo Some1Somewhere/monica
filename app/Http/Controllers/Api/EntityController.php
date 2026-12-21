@@ -25,6 +25,7 @@ use App\Models\StructureVersion;
 use App\Models\User;
 use App\Models\Vault;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -54,9 +55,13 @@ class EntityController extends Controller
             (int) config('monica.api_maximum_items_per_page'),
         ));
 
+        $pointsAt = $request->string('points_at')->toString();
+        $pointedAt = $pointsAt === '' ? null : $this->entity($vault, $pointsAt);
+
         $entities = Entity::query()
             ->where('vault_id', $vault->id)
             ->where('entity_type_id', $entityType->id)
+            ->when($pointedAt, fn (Builder $query, Entity $pointedAt): Builder => $query->pointingAt($pointedAt))
             ->with(self::RELATIONS)
             ->orderBy('sort_name')
             ->paginate($perPage);

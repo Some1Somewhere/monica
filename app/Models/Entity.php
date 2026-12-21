@@ -295,6 +295,21 @@ class Entity extends Model
     }
 
     /**
+     * Scope the query to the records of the other record's vault that one of their relation fields
+     * names the other record in, leaving out a value a change of template set aside: the people
+     * working at a venue, for instance.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopePointingAt(Builder $query, Entity $entity): void
+    {
+        $query->where('vault_id', $entity->vault_id)
+            ->whereHas('fieldValues', function (Builder $query) use ($entity): void {
+                $query->attached()->where('related_entity_id', $entity->id);
+            });
+    }
+
+    /**
      * Scope the query to the records whose name holds the given term, folded
      * for the language it is read in, the same way a contact is searched. A
      * blank term leaves the query as it is.
