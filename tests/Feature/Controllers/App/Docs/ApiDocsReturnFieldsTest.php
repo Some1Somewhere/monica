@@ -58,6 +58,7 @@ use App\Models\KnowledgeListItem;
 use App\Models\KnowledgeNote;
 use App\Models\LifeEvent;
 use App\Models\LifeEventCategory;
+use App\Models\LifeEventParticipant;
 use App\Models\LifeEventType;
 use App\Models\Location;
 use App\Models\Log;
@@ -484,6 +485,18 @@ class ApiDocsReturnFieldsTest extends TestCase
                 FieldValue::factory()->create(['valuable_type' => Contact::class, 'valuable_id' => $dwight->id, 'field_id' => $employer->id, 'value_string' => 'Schrute Farms']);
 
                 return $this->json('GET', "/api/v1/vaults/{$vault->uuid}/search", ['query' => 'Farms']);
+            }),
+
+            'contact-matches-index' => $this->asSomebody(function (User $user): TestResponse {
+                $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+                $dwight = Contact::factory()->create(['account_id' => $user->account_id, 'vault_id' => $vault->id, 'first_name' => 'Dwight', 'last_name' => 'Schrute', 'nickname' => 'Mose']);
+                ContactListColumn::factory()->create(['vault_id' => $vault->id, 'source' => ContactListColumnSourceEnum::Nickname]);
+                $farm = Group::factory()->create(['vault_id' => $vault->id, 'name' => 'Schrute farm']);
+                GroupMember::factory()->create(['group_id' => $farm->id, 'contact_id' => $dwight->id]);
+                $coffee = LifeEvent::factory()->create(['vault_id' => $vault->id, 'happened_on' => '2026-11-14']);
+                LifeEventParticipant::factory()->create(['life_event_id' => $coffee->id, 'participant_id' => $dwight->id]);
+
+                return $this->json('GET', "/api/v1/vaults/{$vault->uuid}/contact-matches", ['names' => ['Dwigt Schrute', 'Toby']]);
             }),
 
             'register-store' => $this->json('POST', '/api/v1/register', [

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 $vaultSlug = 'dunder-mifflin';
+$application = rtrim((string) config('app.url'), '/');
 
 return [
     'name' => 'Search',
@@ -79,6 +80,95 @@ return [
                     ],
                 ],
                 'meta' => ['query' => 'farms', 'scope' => 'vault'],
+            ],
+        ],
+        [
+            'id' => 'contact-matches-index',
+            'title' => 'Find people by name',
+            'label' => 'Find people by name',
+            'method' => 'GET',
+            'path' => '/vaults/{vault}/contact-matches',
+            'examplePath' => '/vaults/'.$vaultSlug.'/contact-matches',
+            'description' => 'Look up several names at once in one of your vaults, and get for each name the people it most likely means, best match first.',
+            'body' => [
+                'This is the call to make before adding people you met, to learn which of them the vault already holds, without reading every page of the list of contacts.',
+                'A name matches a person when its words are alike enough to the words of the names the person goes by: their first, middle and family names, their nickname, their maiden name and the other ways their name is written. A typing mistake is tolerated, a first name finds every name it begins, and a family name the person was recorded without costs nothing, so Pam Beesly finds a contact named only Pam. Case and accents are ignored.',
+                'Each name comes back in the order it was asked, with at most five candidates, or none when nobody matches. A candidate carries what tells two people of the same name apart: their nickname, the groups they are in, the latest life event they took part in, and the columns the people screen of this vault shows beside the name. Deleted contacts are never candidates. The value of a field marked sensitive is never shown in a column.',
+            ],
+            'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
+            'pathParams' => [
+                ['name' => 'vault', 'type' => 'string', 'required' => true, 'description' => 'The vault to look in, named either by the readable name it reports as slug or by its id. Both answer.'],
+            ],
+            'queryParams' => [
+                ['name' => 'names[]', 'type' => 'string', 'required' => true, 'description' => 'One name to look up, between two and 255 characters. Repeat it for every name, from one to 50.', 'example' => 'Dwigt Schrute'],
+            ],
+            'returnFields' => [
+                ['name' => 'data', 'type' => 'array', 'description' => 'One entry per name asked, in the order asked.'],
+                ['name' => 'data[]', 'type' => 'object', 'description' => 'One name.'],
+                ['name' => 'data[].name', 'type' => 'string', 'description' => 'The name as it was asked.'],
+                ['name' => 'data[].candidates', 'type' => 'array', 'description' => 'The people the name most likely means, best match first, five at most. Empty when nobody matches.'],
+                ['name' => 'data[].candidates[]', 'type' => 'object', 'description' => 'One person.'],
+                ['name' => 'data[].candidates[].id', 'type' => 'uuid', 'description' => 'The id the contact answers to on its own endpoints.'],
+                ['name' => 'data[].candidates[].name', 'type' => 'string', 'description' => 'The name the contact is listed under.'],
+                ['name' => 'data[].candidates[].nickname', 'type' => 'string', 'description' => 'The nickname of the contact, or null.'],
+                ['name' => 'data[].candidates[].score', 'type' => 'integer', 'description' => 'How alike the name asked and the names of the contact are, from 60 to 100. A higher score is a closer match.'],
+                ['name' => 'data[].candidates[].is_partial', 'type' => 'boolean', 'description' => 'Whether the contact is partial: somebody mentioned in a relationship, reduced to a name.'],
+                ['name' => 'data[].candidates[].is_archived', 'type' => 'boolean', 'description' => 'Whether the contact is archived.'],
+                ['name' => 'data[].candidates[].groups', 'type' => 'array', 'description' => 'The groups the contact is in now. A group they left is not listed.'],
+                ['name' => 'data[].candidates[].groups[]', 'type' => 'object', 'description' => 'One group.'],
+                ['name' => 'data[].candidates[].groups[].id', 'type' => 'uuid', 'description' => 'The id of the group.'],
+                ['name' => 'data[].candidates[].groups[].name', 'type' => 'string', 'description' => 'The name of the group.'],
+                ['name' => 'data[].candidates[].last_life_event', 'type' => 'object', 'description' => 'The latest life event the contact took part in that has already happened, or null.'],
+                ['name' => 'data[].candidates[].last_life_event.id', 'type' => 'uuid', 'description' => 'The id of the life event.'],
+                ['name' => 'data[].candidates[].last_life_event.type', 'type' => 'string', 'description' => 'The name of its life event type.'],
+                ['name' => 'data[].candidates[].last_life_event.happened_on', 'type' => 'string', 'description' => 'The day it happened, as YYYY-MM-DD.'],
+                ['name' => 'data[].candidates[].last_life_event.date_precision', 'type' => 'string', 'description' => 'How much of that date is known: day, month, year or unknown.'],
+                ['name' => 'data[].candidates[].columns', 'type' => 'array', 'description' => 'What the people screen of this vault shows beside the name, in its order, as listing contacts gives it.'],
+                ['name' => 'data[].candidates[].columns[]', 'type' => 'object', 'description' => 'One column.'],
+                ['name' => 'data[].candidates[].columns[].source', 'type' => 'string', 'description' => 'What the column shows.'],
+                ['name' => 'data[].candidates[].columns[].section', 'type' => 'uuid', 'description' => 'For a field of a template, the section holding it, or null.'],
+                ['name' => 'data[].candidates[].columns[].field_key', 'type' => 'string', 'description' => 'For a field of a template, its key inside the section, or null.'],
+                ['name' => 'data[].candidates[].columns[].values', 'type' => 'array', 'description' => 'What this person holds in the column, written the way the screen writes it. Empty when they hold nothing.'],
+                ['name' => 'data[].candidates[].columns[].values[]', 'type' => 'string', 'description' => 'One value.'],
+                ['name' => 'data[].candidates[].links', 'type' => 'object', 'description' => 'Where the contact can be opened.'],
+                ['name' => 'data[].candidates[].links.web', 'type' => 'string', 'description' => 'The page of the contact in the application, which opens for somebody signed in rather than for a key. It is the link to give a person.'],
+            ],
+            'returns' => 'The candidates of every name asked. A vault belonging to somebody else answers 404, and a list of names that is missing, longer than 50, or holds a name under two characters answers 422.',
+            'response' => [
+                'data' => [
+                    [
+                        'name' => 'Dwigt Schrute',
+                        'candidates' => [
+                            [
+                                'id' => '9f1c3a2e-7b4d-4c1a-8e2f-5d6b7a8c9e01',
+                                'name' => 'Dwight Schrute',
+                                'nickname' => 'Mose',
+                                'score' => 93,
+                                'is_partial' => false,
+                                'is_archived' => false,
+                                'groups' => [
+                                    ['id' => '5b8e2d71-3c9a-4f06-8e1b-7a2d4c6f9e30', 'name' => 'Schrute farm'],
+                                ],
+                                'last_life_event' => [
+                                    'id' => '3e7a9c15-6b2d-4f80-a1c4-9d5e2b7f0a68',
+                                    'type' => 'Met for coffee',
+                                    'happened_on' => '2026-11-14',
+                                    'date_precision' => 'day',
+                                ],
+                                'columns' => [
+                                    ['source' => 'nickname', 'section' => null, 'field_key' => null, 'values' => ['Mose']],
+                                ],
+                                'links' => [
+                                    'web' => $application.'/vaults/'.$vaultSlug.'/contacts/dwight-schrute',
+                                ],
+                            ],
+                        ],
+                    ],
+                    [
+                        'name' => 'Toby',
+                        'candidates' => [],
+                    ],
+                ],
             ],
         ],
     ],
