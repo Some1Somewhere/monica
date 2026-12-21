@@ -724,6 +724,30 @@ class Contact extends Model
     }
 
     /**
+     * Scope the query to the deleted contacts somebody can bring back. A contact that went with its
+     * vault went with everything else in it, and one absorbed by a merge that still stands comes
+     * back by undoing the merge, so neither is one of them.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeRestorable(Builder $query): void
+    {
+        $query->onlyTrashed()
+            ->where('deleted_with_vault', false)
+            ->whereNot(fn (Builder $query) => $query->absorbedByAMerge());
+    }
+
+    /**
+     * Scope the query to the contacts absorbed into another by a merge that still stands.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeAbsorbedByAMerge(Builder $query): void
+    {
+        $query->whereIn('id', ContactMerge::query()->whereNull('undone_at')->select('merged_contact_id'));
+    }
+
+    /**
      * Scope the query to the people one chip of the contacts list shows.
      *
      * Somebody still waiting to be filled in is only in the partial grouping, and

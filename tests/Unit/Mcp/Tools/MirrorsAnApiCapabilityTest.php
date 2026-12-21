@@ -10,10 +10,12 @@ use App\Mcp\Tools\CreatePossessionMaintenanceRecord;
 use App\Mcp\Tools\GetEntity;
 use App\Mcp\Tools\GetLocation;
 use App\Mcp\Tools\ListLogs;
+use App\Mcp\Tools\RestoreContact;
 use App\Mcp\Tools\SearchRecords;
 use App\Mcp\Tools\UpdateLocation;
 use App\Mcp\Tools\UpdateValueList;
 use App\Mcp\Tools\UpdateValueListItem;
+use App\Models\Contact;
 use App\Models\Entity;
 use App\Models\Location;
 use App\Models\Log;
@@ -134,6 +136,20 @@ class MirrorsAnApiCapabilityTest extends TestCase
 
         MonicaServer::actingAs($user)->tool(GetEntity::class, ['vault' => $vault->uuid, 'entity' => $elsewhere->uuid])
             ->assertHasErrors([__('That record does not exist.')]);
+    }
+
+    #[Test]
+    public function it_reports_a_contact_that_is_not_deleted_or_went_with_its_vault_as_no_deleted_contact(): void
+    {
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $pam = Contact::factory()->create(['account_id' => $user->account_id, 'vault_id' => $vault->id]);
+        $ryan = Contact::factory()->create(['account_id' => $user->account_id, 'vault_id' => $vault->id, 'deleted_at' => now(), 'deleted_with_vault' => true]);
+
+        foreach ([$pam, $ryan] as $contact) {
+            MonicaServer::actingAs($user)->tool(RestoreContact::class, ['vault' => $vault->uuid, 'contact' => $contact->uuid])
+                ->assertHasErrors([__('That deleted contact does not exist.')]);
+        }
     }
 
     #[Test]

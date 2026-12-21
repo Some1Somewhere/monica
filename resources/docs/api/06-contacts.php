@@ -358,6 +358,30 @@ $columnParams = [
     ['name' => 'columns.*.is_visible', 'type' => 'boolean', 'required' => true, 'description' => 'Whether the screen shows the column.'],
 ];
 
+$deletedContactAttributes = [
+    ['name' => 'name', 'type' => 'string', 'description' => 'The name the contact was shown under when they were deleted.'],
+    ['name' => 'is_partial', 'type' => 'boolean', 'description' => 'Whether the contact was a partial contact, somebody reduced to a first name.'],
+    ['name' => 'restoration_refusal', 'type' => 'string', 'description' => 'Why the contact cannot be brought back today, in the words Restore a contact would answer with, or null when nothing stands in the way.'],
+    ['name' => 'created_at', 'type' => 'timestamp', 'description' => 'When the contact was first written down, as a count of seconds since 1970.'],
+    ['name' => 'deleted_at', 'type' => 'timestamp', 'description' => 'When the contact was deleted, as a count of seconds since 1970.'],
+];
+
+$deletedContact = [
+    'type' => 'deleted_contact',
+    'id' => $contactId,
+    'attributes' => [
+        'name' => 'Pam Beesly',
+        'is_partial' => false,
+        'restoration_refusal' => null,
+        'created_at' => 1756080000,
+        'deleted_at' => 1756252800,
+    ],
+    'links' => [
+        'restoration' => $base.'/vaults/'.$vaultSlug.'/contacts/'.$contactId.'/restoration',
+        'web' => $application.'/vaults/'.$vaultSlug.'/contacts/deleted',
+    ],
+];
+
 return [
     'name' => 'Contacts',
     'description' => 'The people a vault holds, their names, their pictures and the template version each one is read through.',
@@ -625,12 +649,64 @@ return [
                 'Nothing the contact was part of is destroyed. Relationships, life events and files outlive them, because those describe things that happened rather than the row itself.',
                 'The reminders about this person go quiet and say why, rather than disappearing. Private links onto their page stop opening.',
                 'The contact representing you cannot be deleted, and asking answers 422. Relationships and life events are written from that contact\'s point of view, so a vault that lost it would be talking about nobody.',
-                'The deletion is soft, so nothing is destroyed, but no endpoint here brings a contact back today. Treat it as final.',
+                'The deletion is soft, so nothing is destroyed. List deleted contacts finds the contact again, and Restore a contact brings them back.',
             ],
             'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
             'pathParams' => $identifier,
             'returns' => 'Nothing at all. A contact belonging to somebody else answers 404, and so does one you have already deleted, so calling this twice does not report a second deletion.',
             'responseStatus' => 204,
+        ],
+        [
+            'id' => 'contacts-deleted-index',
+            'returnFields' => [
+                ...ApiDocsFields::page('deleted_contact', 'deleted contact', 'deleted contacts', $deletedContactAttributes, withLinks: false),
+                ['name' => 'data[].links', 'type' => 'object', 'description' => 'Where to act on this record.'],
+                ['name' => 'data[].links.restoration', 'type' => 'string', 'description' => 'The absolute address that brings the contact back, with PUT.'],
+                ['name' => 'data[].links.web', 'type' => 'string', 'description' => 'The page of the deleted people of the vault in the application, which opens for somebody signed in rather than for a key. It is the link to give a person.'],
+            ],
+            'title' => 'List deleted contacts',
+            'label' => 'List deleted contacts',
+            'method' => 'GET',
+            'path' => '/vaults/{vault}/contacts/deleted',
+            'examplePath' => '/vaults/'.$vaultSlug.'/contacts/deleted',
+            'description' => 'List the contacts deleted from one of your vaults, most recently deleted first.',
+            'body' => [
+                'A contact absorbed by a merge is not in the list: undoing the merge is what brings them back.',
+                'A contact that still cannot come back says why in restoration_refusal, for example when the template they were drawn with is deleted too.',
+            ],
+            'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
+            'pathParams' => [$vaultParam],
+            'queryParams' => [
+                ['name' => 'page', 'type' => 'integer', 'required' => false, 'description' => 'Which page to answer with.', 'default' => '1', 'example' => 1],
+                ['name' => 'per_page', 'type' => 'integer', 'required' => false, 'description' => 'How many records one page holds, between 1 and 100. A number outside the range is brought back into it rather than refused.', 'default' => '25', 'example' => 10],
+            ],
+            'returns' => 'A page of deleted contact objects, and how many there are in all. A vault belonging to somebody else answers 404.',
+            'response' => [
+                'data' => [$deletedContact],
+                'meta' => ['page' => 1, 'per_page' => 25, 'total' => 1],
+            ],
+        ],
+        [
+            'id' => 'contacts-restoration-update',
+            'returnFields' => ApiDocsFields::one('contact', 'contact', $contactAttributes, webLink: $webLink),
+            'title' => 'Restore a contact',
+            'label' => 'Restore a contact',
+            'method' => 'PUT',
+            'path' => '/vaults/{vault}/contacts/{contact}/restoration',
+            'examplePath' => '/vaults/'.$vaultSlug.'/contacts/'.$contactId.'/restoration',
+            'description' => 'Bring a deleted contact back to the lists, with everything they took part in.',
+            'body' => [
+                'The reminders their deletion stopped start again. The private links their deletion revoked stay revoked.',
+                'A contact absorbed by a merge answers 422, saying this person was merged into another contact and that undoing the merge brings them back. A contact whose template is deleted answers 422 too, saying they cannot come back. On the free plan, a full contact that would take the account past its ceiling answers 422 with the wording Add a contact uses.',
+                'A contact that is not deleted answers 404, and so does one that went with a deleted vault.',
+            ],
+            'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
+            'pathParams' => [
+                $vaultParam,
+                ['name' => 'contact', 'type' => 'uuid', 'required' => true, 'description' => 'The id of the deleted contact, as List deleted contacts gives it.'],
+            ],
+            'returns' => 'The contact object, restored. A contact belonging to somebody else answers 404.',
+            'response' => ['data' => $contact],
         ],
         [
             'id' => 'contacts-favourite-update',

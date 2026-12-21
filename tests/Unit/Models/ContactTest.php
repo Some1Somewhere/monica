@@ -16,6 +16,7 @@ use App\Enums\ValueListEnum;
 use App\Helpers\LocaleCollation;
 use App\Models\Account;
 use App\Models\Contact;
+use App\Models\ContactMerge;
 use App\Models\ContactNameRepresentation;
 use App\Models\Field;
 use App\Models\FieldValue;
@@ -37,6 +38,24 @@ use Tests\TestCase;
 class ContactTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[Test]
+    public function it_scopes_to_the_deleted_contacts_that_can_come_back(): void
+    {
+        $vault = Vault::factory()->create();
+        $creed = Contact::factory()->create(['vault_id' => $vault->id, 'deleted_at' => now()]);
+        $mergedAgain = Contact::factory()->create(['vault_id' => $vault->id, 'deleted_at' => now()]);
+        Contact::factory()->create(['vault_id' => $vault->id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'deleted_at' => now(), 'deleted_with_vault' => true]);
+        $jim = Contact::factory()->create(['vault_id' => $vault->id]);
+        $bigTuna = Contact::factory()->create(['vault_id' => $vault->id, 'deleted_at' => now()]);
+        ContactMerge::factory()->create(['kept_contact_id' => $jim->id, 'merged_contact_id' => $bigTuna->id]);
+        ContactMerge::factory()->undoneBy(User::factory()->create())->create(['kept_contact_id' => $jim->id, 'merged_contact_id' => $mergedAgain->id]);
+
+        $restorable = Contact::query()->restorable()->where('vault_id', $vault->id)->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$creed->id, $mergedAgain->id], $restorable);
+    }
 
     #[Test]
     public function it_writes_the_string_the_lists_sort_on_whenever_it_is_saved(): void

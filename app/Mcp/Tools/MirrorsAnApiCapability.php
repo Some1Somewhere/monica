@@ -203,6 +203,26 @@ trait MirrorsAnApiCapability
         return $this->found($contact);
     }
 
+    protected function deletedContact(Vault $vault, string $address): Contact
+    {
+        if (! Str::isUuid($address)) {
+            throw $this->doesNotExist(__('That deleted contact does not exist.'));
+        }
+
+        $contact = Contact::query()
+            ->onlyTrashed()
+            ->where('vault_id', $vault->id)
+            ->where('uuid', $address)
+            ->where('deleted_with_vault', false)
+            ->first();
+
+        if ($contact === null) {
+            throw $this->doesNotExist(__('That deleted contact does not exist.'));
+        }
+
+        return $this->found($contact);
+    }
+
     protected function lifeEvent(Vault $vault, string $address, bool $withTrashed = false): LifeEvent
     {
         if (! Str::isUuid($address)) {

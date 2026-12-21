@@ -34,6 +34,29 @@ class ContactPolicy
         return Response::allow();
     }
 
+    public function restore(User $user, Contact $contact): Response
+    {
+        $isAbsorbed = Contact::query()
+            ->withTrashed()
+            ->whereKey($contact->id)
+            ->absorbedByAMerge()
+            ->exists();
+
+        if ($isAbsorbed) {
+            return Response::deny(__('This person was merged into another contact. Undo the merge to bring them back.'));
+        }
+
+        if ($contact->structureVersion?->structure?->owner === null) {
+            return Response::deny(__('The template this person was drawn with is deleted, so they cannot come back.'));
+        }
+
+        if ($contact->is_partial) {
+            return Response::allow();
+        }
+
+        return $this->create($user);
+    }
+
     public function demote(User $user, Contact $contact): Response
     {
         if ($contact->is_me) {

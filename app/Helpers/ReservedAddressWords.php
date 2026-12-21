@@ -31,7 +31,8 @@ class ReservedAddressWords
      * which is declared above `contacts/{contact}` so that the literal wins. `statistics` and
      * `template-changes` are fixed by the statistics of the people of a vault and by changing their
      * template many at a time, both declared above it for the same reason. `deletion` and
-     * `categories` are fixed by the routes acting on several contacts of the list at once.
+     * `categories` are fixed by the routes acting on several contacts of the list at once, and
+     * `deleted` by the list of the people deleted from a vault.
      *
      * @return list<string>
      */
@@ -44,6 +45,7 @@ class ReservedAddressWords
             'template-changes',
             'deletion',
             'categories',
+            'deleted',
             ...ContactGroupingEnum::values(),
         ];
     }
