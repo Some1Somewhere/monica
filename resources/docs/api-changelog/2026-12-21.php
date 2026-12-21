@@ -6,6 +6,18 @@ return [
     'date' => '2026-12-21',
     'entries' => [
         [
+            'id' => 'contact-section-append-rows',
+            'kind' => 'Added',
+            'group' => 'Contacts',
+            'title' => 'Add rows to a section without sending the others back',
+            'summary' => 'Saving a section of a contact takes an optional mode. append adds the rows sent to their repeating fields, such as a note or a phone number, and leaves every row and value the contact holds as it is. replace, the default, keeps the behaviour of before.',
+            'why' => 'A repeating field keeps only the rows sent back, so adding one note meant reading every note and sending them all again, and a call sending only the new note deleted the others.',
+            'breaking' => false,
+            'changes' => [
+                ['field' => 'mode', 'change' => 'Added', 'endpoints' => ['PUT /vaults/{vault}/contacts/{contact}/sections/{section}']],
+            ],
+        ],
+        [
             'id' => 'entities-pointing-at-a-record',
             'kind' => 'Added',
             'group' => 'Kinds of record',

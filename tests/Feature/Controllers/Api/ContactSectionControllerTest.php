@@ -7,9 +7,11 @@ namespace Tests\Feature\Controllers\Api;
 use App\Enums\FieldTypeEnum;
 use App\Enums\ReminderCadenceEnum;
 use App\Enums\ValueListEnum;
+use App\Enums\VersionStatusEnum;
 use App\Models\Contact;
 use App\Models\Field;
 use App\Models\FieldValue;
+use App\Models\FieldValueRow;
 use App\Models\Reminder;
 use App\Models\StructureVersionSection;
 use App\Models\User;
@@ -255,6 +257,69 @@ class ContactSectionControllerTest extends TestCase
         $this->json('PUT', $url, ['reminders' => [$birthday->id => []]])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('fields');
+    }
+
+    #[Test]
+    public function it_refuses_a_mode_it_does_not_know(): void
+    {
+        [$user, $url, $notes, $note] = $this->dwightWithNotes();
+
+        Sanctum::actingAs($user);
+
+        $this->json('PUT', $url, [
+            'mode' => 'merge',
+            'fields' => [$notes->id => [['values' => [$note->id => 'Owns Schrute Farms']]]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('mode');
+
+        $this->assertSame(0, FieldValueRow::query()->count());
+    }
+
+    #[Test]
+    public function it_refuses_a_field_holding_one_value_when_asked_to_append(): void
+    {
+        [$user, $url, $nickname] = $this->dwightWithTwoTextFields();
+
+        Sanctum::actingAs($user);
+
+        $this->json('PUT', $url, ['mode' => 'append', 'fields' => [$nickname->id => 'Big Tuna']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fields' => 'Nickname holds one value rather than rows, so it cannot be sent when only adding rows.']);
+
+        $this->assertSame(0, FieldValue::query()->count());
+    }
+
+    /** @return array{0: User, 1: string, 2: Field, 3: Field} */
+    private function dwightWithNotes(): array
+    {
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $version = Structure::withFields($user, [['type' => FieldTypeEnum::Repeater, 'label' => 'Notes']]);
+        $section = StructureVersionSection::query()->where('structure_version_id', $version->id)->sole();
+        $dwight = Contact::factory()->create([
+            'vault_id' => $vault->id,
+            'account_id' => $user->account_id,
+            'structure_version_id' => $version->id,
+        ]);
+
+        $sectionVersion = $section->sectionVersion;
+        $sectionVersion->update(['status' => VersionStatusEnum::Draft]);
+
+        $notes = $sectionVersion->fields->sole();
+        $notes->update(['is_repeatable' => true]);
+
+        $note = Field::factory()->create([
+            'account_id' => $user->account_id,
+            'section_version_id' => $sectionVersion->id,
+            'parent_field_id' => $notes->id,
+            'type' => FieldTypeEnum::Text,
+            'label' => 'Note',
+        ]);
+
+        $sectionVersion->update(['status' => VersionStatusEnum::Published]);
+
+        return [$user, "/api/v1/vaults/{$vault->uuid}/contacts/{$dwight->uuid}/sections/{$section->id}", $notes, $note];
     }
 
     /** @return array{0: User, 1: string, 2: Field, 3: Field} */

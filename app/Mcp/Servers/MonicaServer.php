@@ -298,6 +298,10 @@ assistant.
 An update keeps every field it is not given and clears a field sent as null. A field that cannot be
 empty, such as a name, refuses null. So send only what changes.
 
+A repeating field of a contact, such as its notes or its phone numbers, is the exception: sent to
+update-contact-section, it keeps only the rows sent back. To add a row, send update-contact-section
+with mode append and only the new rows, which leaves every row the contact holds as it is.
+
 A template's sections and fields change only on a draft version. Open one with create-template-draft,
 read the section and field ids from get-template-version, and use the ids a changing tool returns,
 since a field can come back with a new one. Nothing reaches the records a template describes until the
