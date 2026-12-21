@@ -29,5 +29,18 @@ return [
                 ['field' => 'entity_structure_version_id', 'change' => 'Added', 'endpoints' => ['PUT /vaults/{vault}']],
             ],
         ],
+        [
+            'id' => 'contact-similar-name-refused',
+            'kind' => 'Changed',
+            'group' => 'Contacts',
+            'title' => 'Creating a contact refuses a name close to an existing one',
+            'summary' => 'Creating a contact whose name is close to that of somebody already in the vault answers 422 on first_name, naming each similar contact with its id. Send the new allows_similar_name as true to create the contact anyway.',
+            'why' => 'Assistants created a second contact for somebody already written down under a shorter or slightly different name, such as Meridith for Meredith Palmer.',
+            'breaking' => true,
+            'impact' => 'An integration creating a contact whose name is close to an existing one gets 422. Use the existing contact, or send allows_similar_name as true.',
+            'changes' => [
+                ['field' => 'allows_similar_name', 'change' => 'Added', 'endpoints' => ['POST /vaults/{vault}/contacts']],
+            ],
+        ],
     ],
 ];

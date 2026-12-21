@@ -535,11 +535,15 @@ return [
             'body' => [
                 'A first name is all this asks for. Everything else about a person can be filled in later, and a product that refuses to write down somebody you have only just met is one people work around.',
                 'The contact starts from the structure this vault publishes for contacts unless you name another. Whichever it is, the contact stays on that exact version until somebody moves it: publishing a new version of a template moves nobody.',
+                'A name close to that of somebody already in the vault is refused, so the same person is not written down twice. Two given names are close when one starts with the other or when they differ by a few letters, as Meredith and Meridith do. They are compared when the two people share a family name, and when either of them has none. The refusal answers 422 on first_name and names each similar contact with its id. Use that contact, or send allows_similar_name as true when this really is somebody else.',
             ],
             'rateLimit' => 'Sixty requests per minute, per user, shared by every key and device.',
             'pathParams' => [$vaultParam],
-            'bodyParams' => $writeParams,
-            'returns' => 'The contact object as it now reads, including the name assembled from the parts you sent. A vault belonging to somebody else answers 404 and nobody is written down.',
+            'bodyParams' => [
+                ...$writeParams,
+                ['name' => 'allows_similar_name', 'type' => 'boolean', 'required' => false, 'description' => 'Whether to write the contact down even though somebody in the vault has a similar name. False when nothing says, and a similar name is then refused.'],
+            ],
+            'returns' => 'The contact object as it now reads, including the name assembled from the parts you sent. A name close to that of somebody already in the vault answers 422 unless allows_similar_name is true. A vault belonging to somebody else answers 404 and nobody is written down.',
             'responseStatus' => 201,
             'response' => ['data' => $newContact],
         ],

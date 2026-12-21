@@ -25,6 +25,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -562,5 +563,162 @@ class CreateContactTest extends TestCase
 
         $this->assertSame(2, $contact->nameRepresentations()->count());
         $this->assertSame('Kim Min-ji', $contact->name);
+    }
+
+    #[Test]
+    public function it_refuses_a_shorter_spelling_of_somebody_already_in_the_vault(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $darryl = Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Darryl', 'last_name' => 'Philbin']);
+
+        try {
+            new CreateContact(
+                user: $user,
+                vault: $vault,
+                structureVersion: $this->publishedContactVersion($user->account),
+                firstName: 'Daryl',
+                allowsSimilarName: false,
+            )->execute();
+
+            $this->fail('A similar name was written down.');
+        } catch (ValidationException $e) {
+            $this->assertSame(
+                "This vault already holds a contact with a similar name: Darryl Philbin (id {$darryl->uuid}). Use that contact, or send `allows_similar_name` as true to create a new one.",
+                $e->errors()['first_name'][0],
+            );
+        }
+
+        $this->assertSame(1, Contact::query()->where('vault_id', $vault->id)->count());
+    }
+
+    #[Test]
+    public function it_refuses_a_full_name_whose_given_name_is_held_by_somebody_without_a_family_name(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Kelly', 'last_name' => null]);
+
+        $this->expectException(ValidationException::class);
+
+        new CreateContact(
+            user: $user,
+            vault: $vault,
+            structureVersion: $this->publishedContactVersion($user->account),
+            firstName: 'Kelly',
+            lastName: 'Kapoor',
+            allowsSimilarName: false,
+        )->execute();
+    }
+
+    #[Test]
+    public function it_refuses_the_same_full_name_twice(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Oscar', 'last_name' => 'Martinez']);
+
+        $this->expectException(ValidationException::class);
+
+        new CreateContact(
+            user: $user,
+            vault: $vault,
+            structureVersion: $this->publishedContactVersion($user->account),
+            firstName: 'Oscar',
+            lastName: 'Martinez',
+            allowsSimilarName: false,
+        )->execute();
+    }
+
+    #[Test]
+    public function it_writes_down_a_short_name_that_is_only_close_to_another(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Tony', 'last_name' => null]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Alice', 'last_name' => null]);
+
+        foreach (['Toby', 'Al'] as $firstName) {
+            new CreateContact(
+                user: $user,
+                vault: $vault,
+                structureVersion: $this->publishedContactVersion($user->account),
+                firstName: $firstName,
+                allowsSimilarName: false,
+            )->execute();
+        }
+
+        $this->assertSame(4, Contact::query()->where('vault_id', $vault->id)->count());
+    }
+
+    #[Test]
+    public function it_writes_down_the_same_given_name_in_another_family(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Michael', 'last_name' => 'Scott']);
+
+        $contact = new CreateContact(
+            user: $user,
+            vault: $vault,
+            structureVersion: $this->publishedContactVersion($user->account),
+            firstName: 'Michael',
+            lastName: 'Klump',
+            allowsSimilarName: false,
+        )->execute();
+
+        $this->assertDatabaseHas('contacts', ['id' => $contact->id, 'first_name' => 'Michael', 'last_name' => 'Klump']);
+    }
+
+    #[Test]
+    public function it_compares_the_name_only_with_the_other_people_of_the_same_vault(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $otherVault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Dwight', 'last_name' => 'Schrute', 'is_me' => true]);
+        Contact::factory()->create(['vault_id' => $otherVault->id, 'first_name' => 'Dwight', 'last_name' => 'Schrute']);
+
+        $contact = new CreateContact(
+            user: $user,
+            vault: $vault,
+            structureVersion: $this->publishedContactVersion($user->account),
+            firstName: 'Dwight',
+            lastName: 'Schrute',
+            allowsSimilarName: false,
+        )->execute();
+
+        $this->assertInstanceOf(Contact::class, $contact);
+    }
+
+    #[Test]
+    public function it_writes_down_a_similar_name_when_the_caller_allows_it(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        Contact::factory()->create(['vault_id' => $vault->id, 'first_name' => 'Darryl', 'last_name' => 'Philbin']);
+
+        new CreateContact(
+            user: $user,
+            vault: $vault,
+            structureVersion: $this->publishedContactVersion($user->account),
+            firstName: 'Daryl',
+        )->execute();
+
+        $this->assertSame(2, Contact::query()->where('vault_id', $vault->id)->count());
     }
 }

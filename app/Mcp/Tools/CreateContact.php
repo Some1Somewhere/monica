@@ -51,6 +51,7 @@ class CreateContact extends Tool
             'name_order' => $schema->string()->enum(array_column(NameOrderEnum::cases(), 'value'))->description('Which part of the name reads first. Left out, the reader decides.'),
             'is_partial' => $schema->boolean()->description('True for somebody you know of rather than somebody you have written down. A partial contact is off the list of people and out of the count of the plan until they are made full. False when left out.'),
             'is_favourite' => $schema->boolean()->description('True to put the contact at the top of the list. False when left out.'),
+            'allows_similar_name' => $schema->boolean()->description('True to create the contact even though somebody of the vault has a similar name. False when left out: a name close to an existing one is refused, and the refusal names each similar contact with its id. Look for the person with search-records first, and send true only when they are really somebody else.'),
             'structure_version_id' => $schema->integer()->description('The id of the published version of one of your active contact templates, as list-template-versions gives it, which says what the page of the contact holds. Left out, the contact starts from the template the vault uses for new contacts.'),
         ];
     }
