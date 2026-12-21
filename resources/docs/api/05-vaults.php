@@ -249,6 +249,12 @@ return [
                     'description' => 'The published version of one of your active contact templates. A new contact in this vault starts from it. Contacts already created keep the version they were created on. A draft, a version belonging to somebody else, and a version describing something other than a contact are each refused.',
                 ],
                 [
+                    'name' => 'entity_structure_version_id',
+                    'type' => 'integer',
+                    'required' => false,
+                    'description' => 'The published version of one of your active templates for a kind of record, such as an animal. A new record of that kind in this vault starts from it, and the kind becomes one the vault keeps, so records of it can be created here. Records already created keep the version they were created on. A draft, a version belonging to somebody else, and a version describing a contact or a life event are each refused.',
+                ],
+                [
                     'name' => 'shows_people',
                     'type' => 'boolean',
                     'required' => false,

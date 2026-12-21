@@ -6,6 +6,7 @@ namespace Tests\Feature\Controllers\Api;
 
 use App\Enums\StructureAppliesToEnum;
 use App\Jobs\CreateDefaultTemplate;
+use App\Models\EntityType;
 use App\Models\StructureVersion;
 use App\Models\Template;
 use App\Models\User;
@@ -492,6 +493,48 @@ class VaultControllerTest extends TestCase
             'applies_to' => StructureAppliesToEnum::Contact->value,
             'structure_version_id' => $chosen->structure->published_version_id,
         ]);
+    }
+
+    #[Test]
+    public function it_sets_the_template_new_records_of_a_kind_start_from(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $branch = EntityType::factory()->create(['account_id' => $user->account_id]);
+        $template = Template::factory()->forEntity($branch)->create(['account_id' => $user->account_id]);
+        $version = StructureVersion::factory()->published()->create(['structure_id' => $template->structure->id]);
+        $template->structure->update(['published_version_id' => $version->id]);
+
+        Sanctum::actingAs($user);
+
+        $this->json('PUT', "/api/v1/vaults/{$vault->uuid}", [
+            'entity_structure_version_id' => $version->id,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('vault_default_templates', [
+            'vault_id' => $vault->id,
+            'applies_to' => StructureAppliesToEnum::Entity->value,
+            'entity_type_id' => $branch->id,
+            'structure_version_id' => $version->id,
+        ]);
+    }
+
+    #[Test]
+    public function it_refuses_a_contact_template_as_the_template_of_a_kind(): void
+    {
+        $user = User::factory()->create();
+        $vault = Vault::factory()->create(['account_id' => $user->account_id]);
+        $contactTemplate = $this->publishedContactTemplate($user, 'Work contact');
+
+        Sanctum::actingAs($user);
+
+        $this->json('PUT', "/api/v1/vaults/{$vault->uuid}", [
+            'entity_structure_version_id' => $contactTemplate->structure->published_version_id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('entity_structure_version_id');
     }
 
     #[Test]

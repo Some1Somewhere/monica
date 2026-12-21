@@ -46,6 +46,7 @@ class UpdateVault extends Tool
             'colour' => $schema->string()->enum(VaultColourEnum::values())->description('The colour the vault is told apart by.'),
             'is_default' => $schema->boolean()->description('True makes this the vault records land in when nothing says which. False changes nothing.'),
             'structure_version_id' => $schema->integer()->description('The published version of a contact template that every new contact in this vault starts from.'),
+            'entity_structure_version_id' => $schema->integer()->description('The published version of an entity type template that new records of that type in this vault start from. Setting one also switches the entity type on in this vault, which create-entity needs.'),
             'shows_people' => $schema->boolean()->description('Whether the screens of the vault show People: its contacts, entities and groups.'),
             'shows_things' => $schema->boolean()->description('Whether the screens of the vault show Things: its possessions.'),
             'shows_knowledge' => $schema->boolean()->description('Whether the screens of the vault show Knowledge: its notes and lists.'),

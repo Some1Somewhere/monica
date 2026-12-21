@@ -10,14 +10,17 @@ use App\Actions\SetDefaultVault;
 use App\Actions\SetVaultDefaultTemplate;
 use App\Actions\UpdateVault;
 use App\Actions\UpdateVaultSectionVisibility;
+use App\Enums\StructureAppliesToEnum;
 use App\Enums\VaultColourEnum;
 use App\Exceptions\VaultHasNoContactDefault;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\VaultResource;
 use App\Models\StructureVersion;
+use App\Models\Template;
 use App\Models\Vault;
 use App\Rules\PublishedContactStructureVersion;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -144,6 +147,15 @@ class VaultController extends Controller
                 'integer',
                 new PublishedContactStructureVersion($request->user()->account_id),
             ],
+            'entity_structure_version_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('structures', 'published_version_id')
+                    ->where('account_id', $request->user()->account_id)
+                    ->where('applies_to', StructureAppliesToEnum::Entity->value)
+                    ->where('owner_type', Template::class)
+                    ->where(fn (Builder $query): Builder => $query->whereIn('owner_id', Template::query()->select('id')->where('is_active', true))),
+            ],
         ];
     }
 
@@ -154,6 +166,14 @@ class VaultController extends Controller
                 user: $request->user(),
                 vault: $vault,
                 structureVersion: StructureVersion::query()->findOrFail($request->integer('structure_version_id')),
+            )->execute();
+        }
+
+        if ($request->filled('entity_structure_version_id')) {
+            new SetVaultDefaultTemplate(
+                user: $request->user(),
+                vault: $vault,
+                structureVersion: StructureVersion::query()->findOrFail($request->integer('entity_structure_version_id')),
             )->execute();
         }
 
