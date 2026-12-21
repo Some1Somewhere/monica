@@ -18,7 +18,9 @@ use App\Enums\ValueListEnum;
 use App\Enums\VersionStatusEnum;
 use App\Exceptions\FieldIsRequired;
 use App\Exceptions\FieldValueIsNotUnique;
+use App\Exceptions\OnlyRowsCanBeAdded;
 use App\Exceptions\ReminderNeedsADate;
+use App\Exceptions\TooManyRepetitions;
 use App\Exceptions\ValueListItemIsStopped;
 use App\Jobs\LogUserAction;
 use App\Models\Contact;
@@ -1761,6 +1763,225 @@ class SetFieldValuesTest extends TestCase
             'The new note is first, the kept one survived, and the removed one is gone.',
         );
         $this->assertSame([1, 2], FieldValueRow::query()->orderBy('position')->pluck('position')->all());
+    }
+
+    #[Test]
+    public function it_adds_rows_after_the_ones_the_record_holds_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $notes = $this->fieldOn($contact, ['key' => 'notes', 'type' => FieldTypeEnum::Repeater, 'is_repeatable' => true]);
+        $note = $this->childOf($notes, ['key' => 'note']);
+        $section = $this->sectionOf($notes);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [
+                ['values' => [$note->id => 'Won a Dundie for the whitest sneakers']],
+                ['values' => [$note->id => 'Paints watercolours of the office']],
+            ]],
+        )->execute();
+
+        $written = new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Walked on the coals at the beach']]]],
+            onlyAddsRows: true,
+        )->execute();
+
+        $this->assertSame(1, $written);
+        $this->assertSame(
+            ['Won a Dundie for the whitest sneakers', 'Paints watercolours of the office', 'Walked on the coals at the beach'],
+            $this->descriptionsIn($contact, $notes, $note),
+        );
+        $this->assertSame([1, 2, 3], FieldValueRow::query()->orderBy('position')->pluck('position')->all());
+
+        Queue::assertPushed(LogUserAction::class, fn (LogUserAction $job): bool => $job->action === UserActionEnum::FieldValuesUpdate
+            && $job->parameters['name'] === $contact->name);
+    }
+
+    #[Test]
+    public function it_adds_rows_in_front_of_a_field_that_collects_at_the_front_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $notes = $this->fieldOn($contact, [
+            'key' => 'notes',
+            'type' => FieldTypeEnum::Repeater,
+            'is_repeatable' => true,
+            'repetition_order' => RepetitionOrderEnum::NewestFirst,
+        ]);
+        $note = $this->childOf($notes, ['key' => 'note']);
+        $section = $this->sectionOf($notes);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Engaged to Roy']]]],
+        )->execute();
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [
+                ['values' => [$note->id => 'Moved to New York for art school']],
+                ['values' => [$note->id => 'Came back to Scranton']],
+            ]],
+            onlyAddsRows: true,
+        )->execute();
+
+        $this->assertSame(
+            ['Moved to New York for art school', 'Came back to Scranton', 'Engaged to Roy'],
+            $this->descriptionsIn($contact, $notes, $note),
+        );
+    }
+
+    #[Test]
+    public function it_refuses_a_row_the_record_already_holds_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $notes = $this->fieldOn($contact, ['key' => 'notes', 'type' => FieldTypeEnum::Repeater, 'is_repeatable' => true, 'label' => 'Notes']);
+        $note = $this->childOf($notes, ['key' => 'note']);
+        $section = $this->sectionOf($notes);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Engaged to Roy']]]],
+        )->execute();
+
+        $held = FieldValueRow::query()->sole();
+
+        try {
+            new SetFieldValues(
+                user: $user,
+                record: $contact,
+                section: $section,
+                values: [$notes->id => [['id' => $held->id, 'values' => [$note->id => 'Married to Jim']]]],
+                onlyAddsRows: true,
+            )->execute();
+
+            $this->fail('A row the record holds was changed while only adding rows.');
+        } catch (OnlyRowsCanBeAdded $e) {
+            $this->assertSame('A row Notes already holds cannot be sent when only adding rows.', $e->getMessage());
+        }
+
+        $this->assertSame(['Engaged to Roy'], $this->descriptionsIn($contact, $notes, $note));
+    }
+
+    #[Test]
+    public function it_refuses_a_field_holding_one_value_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $city = $this->fieldOn($contact, ['key' => 'city', 'label' => 'City']);
+
+        $this->expectException(OnlyRowsCanBeAdded::class);
+        $this->expectExceptionMessage('City holds one value rather than rows, so it cannot be sent when only adding rows.');
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $this->sectionOf($city),
+            values: [$city->id => 'Scranton'],
+            onlyAddsRows: true,
+        )->execute();
+    }
+
+    #[Test]
+    public function it_refuses_a_reminder_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $birthday = $this->fieldOn($contact, ['type' => FieldTypeEnum::RecurringDate, 'label' => 'Birthday']);
+
+        $this->expectException(OnlyRowsCanBeAdded::class);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $this->sectionOf($birthday),
+            values: [],
+            reminders: [$birthday->id => $this->asked()],
+            keptFieldIds: [$birthday->id],
+            onlyAddsRows: true,
+        )->execute();
+    }
+
+    #[Test]
+    public function it_keeps_to_the_most_rows_a_field_allows_when_only_adding_rows(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $notes = $this->fieldOn($contact, ['key' => 'notes', 'type' => FieldTypeEnum::Repeater, 'is_repeatable' => true, 'repeat_max' => 1]);
+        $note = $this->childOf($notes, ['key' => 'note']);
+        $section = $this->sectionOf($notes);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Engaged to Roy']]]],
+        )->execute();
+
+        $this->expectException(TooManyRepetitions::class);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Married to Jim']]]],
+            onlyAddsRows: true,
+        )->execute();
+    }
+
+    #[Test]
+    public function it_takes_a_required_field_that_already_holds_rows_when_only_adding_nothing(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $contact = $this->contactOf($user);
+        $notes = $this->fieldOn($contact, ['key' => 'notes', 'type' => FieldTypeEnum::Repeater, 'is_repeatable' => true, 'is_required' => true]);
+        $note = $this->childOf($notes, ['key' => 'note']);
+        $section = $this->sectionOf($notes);
+
+        new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => 'Engaged to Roy']]]],
+        )->execute();
+
+        $written = new SetFieldValues(
+            user: $user,
+            record: $contact,
+            section: $section,
+            values: [$notes->id => [['values' => [$note->id => '']]]],
+            onlyAddsRows: true,
+        )->execute();
+
+        $this->assertSame(0, $written);
+        $this->assertSame(['Engaged to Roy'], $this->descriptionsIn($contact, $notes, $note));
     }
 
     #[Test]

@@ -11,6 +11,7 @@ use App\Enums\ReminderInactiveReasonEnum;
 use App\Enums\UserActionEnum;
 use App\Enums\ValueListEnum;
 use App\Exceptions\FieldIsRequired;
+use App\Exceptions\OnlyRowsCanBeAdded;
 use App\Exceptions\ReminderNeedsADate;
 use App\Helpers\CountryCodes;
 use App\Helpers\TextSanitizer;
@@ -34,7 +35,8 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Save one section of a record: everything the template asks inside it, in one go.
+ * Save one section of a record: everything the template asks inside it, in one go. Asked only to
+ * add rows, it adds the rows given to their repeating fields and changes nothing the record holds.
  */
 class SetFieldValues
 {
@@ -52,6 +54,7 @@ class SetFieldValues
      * @param  array<int, int>  $keptFieldIds  the fields to leave exactly as they are, such as the sensitive ones the caller cannot see
      * @param  array<int, array<int, string>>  $newChoices  the wordings typed beside a multiselect, keyed by field id, found or added to its list
      * @param  array<int, int>  $keptReminderFieldIds  the dates whose reminder is left exactly as it is, because the caller said nothing about it
+     * @param  bool  $onlyAddsRows  whether the rows given are added to what the record holds rather than replacing it
      */
     public function __construct(
         private readonly User $user,
@@ -66,6 +69,7 @@ class SetFieldValues
         private readonly array $keptFieldIds = [],
         private readonly array $newChoices = [],
         private readonly array $keptReminderFieldIds = [],
+        private readonly bool $onlyAddsRows = false,
     ) {}
 
     public function execute(): int
@@ -74,6 +78,7 @@ class SetFieldValues
 
         $fields = $this->fieldsInTheSection();
 
+        $this->refuseAChangeWhenOnlyAddingRows($fields);
         $this->refuseAnEmptyRequiredField($fields);
         $this->refuseARowMissingARequiredField($fields);
         $this->refuseAReminderWithNoDate();
@@ -121,10 +126,42 @@ class SetFieldValues
     }
 
     /** @param  Collection<int, Field>  $fields */
+    private function refuseAChangeWhenOnlyAddingRows(Collection $fields): void
+    {
+        if (! $this->onlyAddsRows) {
+            return;
+        }
+
+        $single = $fields->first(fn (Field $field): bool => ! $field->type->isRepeater());
+
+        if ($single instanceof Field) {
+            throw new OnlyRowsCanBeAdded("{$single->label} holds one value rather than rows, so it cannot be sent when only adding rows.");
+        }
+
+        if ($this->reminders !== []) {
+            throw new OnlyRowsCanBeAdded('A reminder cannot be changed when only adding rows.');
+        }
+
+        foreach ($fields as $repeater) {
+            $given = $this->given($repeater);
+
+            foreach (is_array($given) ? $given : [] as $repetition) {
+                $id = is_array($repetition) ? ($repetition['id'] ?? null) : null;
+
+                if ($id !== null && $id !== '') {
+                    throw new OnlyRowsCanBeAdded("A row {$repeater->label} already holds cannot be sent when only adding rows.");
+                }
+            }
+        }
+    }
+
+    /** @param  Collection<int, Field>  $fields */
     private function refuseAnEmptyRequiredField(Collection $fields): void
     {
         $missing = $fields->first(
-            fn (Field $field): bool => $field->is_required && $this->nothingWasGivenFor($field),
+            fn (Field $field): bool => $field->is_required
+                && $this->nothingWasGivenFor($field)
+                && ! ($this->onlyAddsRows && $this->repetitionsOf($field)->isNotEmpty()),
         );
 
         if ($missing instanceof Field) {
@@ -450,6 +487,16 @@ class SetFieldValues
             foreach ($children as $child) {
                 $this->saveOne($child, $values[$child->id] ?? null, $row, $labels[$child->id] ?? null, $wordings[$child->id] ?? null, array_key_exists($child->id, $unknownYears) ? (bool) $unknownYears[$child->id] : null);
             }
+        }
+
+        if ($this->onlyAddsRows) {
+            $held = $existing->values()->all();
+
+            $this->numberTheRepetitions($field->repetition_order?->addsToTheFront() === true
+                ? [...$ordered, ...$held]
+                : [...$held, ...$ordered]);
+
+            return;
         }
 
         foreach ($existing as $row) {

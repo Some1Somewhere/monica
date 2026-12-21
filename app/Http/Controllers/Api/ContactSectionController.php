@@ -10,6 +10,7 @@ use App\Exceptions\FieldIsRequired;
 use App\Exceptions\FieldValueIsNotUnique;
 use App\Exceptions\NotEnoughRepetitions;
 use App\Exceptions\NotEnoughStorageLeft;
+use App\Exceptions\OnlyRowsCanBeAdded;
 use App\Exceptions\ReminderIsNotValid;
 use App\Exceptions\ReminderNeedsADate;
 use App\Exceptions\TooManyRepetitions;
@@ -57,6 +58,7 @@ class ContactSectionController extends Controller
 
         $validated = $request->validate(
             array_merge([
+                'mode' => ['sometimes', 'string', Rule::in(['replace', 'append'])],
                 'fields' => ['array'],
                 'labels' => ['array'],
                 'label_wordings' => ['array'],
@@ -118,8 +120,9 @@ class ContactSectionController extends Controller
                 keptFieldIds: $keptFieldIds,
                 newChoices: $validated['new_choices'] ?? [],
                 keptReminderFieldIds: array_values(array_diff($dateFieldIds, array_keys($reminders))),
+                onlyAddsRows: ($validated['mode'] ?? 'replace') === 'append',
             )->execute();
-        } catch (AuthorizationException|FieldIsRequired|FieldValueIsNotUnique|NotEnoughRepetitions|NotEnoughStorageLeft|ReminderIsNotValid|ReminderNeedsADate|TooManyRepetitions|ValueAlreadyHasAReminder|ValueListItemIsStopped $e) {
+        } catch (AuthorizationException|FieldIsRequired|FieldValueIsNotUnique|NotEnoughRepetitions|NotEnoughStorageLeft|OnlyRowsCanBeAdded|ReminderIsNotValid|ReminderNeedsADate|TooManyRepetitions|ValueAlreadyHasAReminder|ValueListItemIsStopped $e) {
             throw ValidationException::withMessages(['fields' => $e->getMessage()]);
         }
 
