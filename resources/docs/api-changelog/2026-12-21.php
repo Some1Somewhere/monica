@@ -42,5 +42,17 @@ return [
                 ['field' => 'allows_similar_name', 'change' => 'Added', 'endpoints' => ['POST /vaults/{vault}/contacts']],
             ],
         ],
+        [
+            'id' => 'contact-matches',
+            'kind' => 'Added',
+            'group' => 'Search',
+            'title' => 'Find people by name, several names at once',
+            'summary' => 'A new endpoint takes up to 50 names and answers, for each one in the order asked, the people of the vault it most likely means, best match first. A typing mistake, a short form and a missing family name are tolerated, and each candidate carries its nickname, its groups, its latest life event and the columns of the people screen.',
+            'why' => 'Checking whether a list of people already exists meant one search per name or reading every page of the list of contacts, and a bare first name gave nothing to tell two people of that name apart.',
+            'breaking' => false,
+            'changes' => [
+                ['field' => 'names', 'change' => 'Added', 'endpoints' => ['GET /vaults/{vault}/contact-matches']],
+            ],
+        ],
     ],
 ];

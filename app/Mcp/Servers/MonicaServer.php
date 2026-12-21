@@ -92,6 +92,7 @@ use App\Mcp\Tools\DeleteValueList;
 use App\Mcp\Tools\DeleteValueListItem;
 use App\Mcp\Tools\DuplicateTemplate;
 use App\Mcp\Tools\ExportPossessionType;
+use App\Mcp\Tools\FindContacts;
 use App\Mcp\Tools\GetAgentFeedback;
 use App\Mcp\Tools\GetContact;
 use App\Mcp\Tools\GetContactListColumns;
@@ -396,6 +397,7 @@ class MonicaServer extends Server
         GetEmailSent::class,
         ListContacts::class,
         ListContactSummaries::class,
+        FindContacts::class,
         SearchRecords::class,
         ListEntityTypes::class,
         GetEntityType::class,

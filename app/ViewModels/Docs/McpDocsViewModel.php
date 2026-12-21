@@ -248,7 +248,7 @@ class McpDocsViewModel
     /** @var array<string, list<string>> */
     public const array FAMILIES = [
         'Vaults' => ['list-vaults'],
-        'Search' => ['search-records'],
+        'Search' => ['search-records', 'find-contacts'],
         'Contacts' => ['list-contacts', 'list-contact-summaries', 'list-contact-categories', 'get-contact', 'get-contact-markdown', 'get-me-contact', 'list-contact-name-representations', 'create-contact', 'update-contact-name', 'update-contact-name-representations', 'update-contact-section', 'preview-contact-template-change', 'change-contact-template', 'set-contact-favourite', 'delete-contact', 'get-contact-list-columns', 'set-contact-list-columns'],
         'Reminders' => ['list-vault-reminders', 'list-vault-reminder-occurrences', 'list-contact-reminders', 'get-contact-reminder', 'list-contact-reminder-occurrences', 'list-group-reminders', 'get-group-reminder', 'list-group-reminder-occurrences', 'create-contact-reminder', 'update-contact-reminder', 'delete-contact-reminder', 'answer-reminder-occurrence', 'create-group-reminder', 'update-group-reminder', 'delete-group-reminder', 'answer-group-reminder-occurrence'],
         'Relationships' => ['list-contact-relationships', 'get-contact-relationship', 'create-contact-relationship', 'update-contact-relationship', 'delete-contact-relationship'],
